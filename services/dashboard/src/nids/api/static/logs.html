@@ -412,6 +412,7 @@ async function refreshBlock() {
     const block = blocks[0];
     const state = block ? (BLOCK_STATUS[block.status] || block.status) +
       " · " + a.src_ip + " · Hạn " + new Date(block.expires_at).toLocaleString("vi-VN") +
+      (block.updated_at ? " · Cập nhật " + new Date(block.updated_at).toLocaleString("vi-VN") : "") +
       (block.last_error ? " · " + block.last_error : "") : "Chưa có lượt chặn";
     $("block-status").textContent = state + (config.write_enabled ? "" : " · Chế độ chỉ xem (chưa cấu hình API key)");
     $("block-ip").disabled = !config.write_enabled || (block && BLOCK_OPEN.has(block.status));
