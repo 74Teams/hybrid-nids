@@ -119,7 +119,7 @@ services:
     restart: unless-stopped
 
   # Chuyển hướng IP đáng ngờ (nhiều cảnh báo P1/P2) sang honeypot bằng iptables REDIRECT trong network của victim.
-  # Không đặt restart: iptables không dùng được thì thoát mã 1; redirect.enabled: false thoát mã 0 (bình thường).
+  # Không đặt restart: iptables không dùng được thì thoát mã 1; redirect.enabled: false chỉ tắt chuyển hướng tự động, vẫn xử lý chặn IP thủ công.
   nids_redirector:
     build:
       context: .

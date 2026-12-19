@@ -1,4 +1,4 @@
-"""Vòng lặp chọn IP đáng ngờ từ bảng events rồi chuyển hướng sang honeypot, hết TTL thì gỡ.
+"""Vòng lặp thực thi yêu cầu chặn IP và chuyển hướng IP đáng ngờ sang honeypot, hết TTL thì gỡ.
 
 Lỗi iptables hoặc CSDL trong một chu kỳ chỉ được log; chu kỳ sau thử lại. Redirector không ghi bảng events.
 """
@@ -42,9 +42,16 @@ class Redirector:
 
     def start(self) -> None:
         """Kiểm tra iptables dùng được, dựng chain, xoá rule cũ. Ném `FirewallError` nếu iptables không dùng được."""
+        if self.blocks is not None:
+            self.blocks.start()
         self.firewall.check_available()
-        self.firewall.ensure_setup()
+        if self.settings.enabled:
+            self.firewall.ensure_setup()
         self.firewall.flush()
+        if not self.settings.enabled:
+            self._release_redirects()
+            logger.info("Đã tắt chuyển hướng tự động; vẫn xử lý yêu cầu chặn và gỡ chặn IP thủ công")
+            return
         try:
             EventRepository.expire_redirects()   # lượt đã hết hạn lúc redirector tắt; rule vừa bị xoá cả rồi
         except Exception as e:
@@ -57,9 +64,10 @@ class Redirector:
         """Một chu kỳ; không bao giờ ném lỗi."""
         if self.blocks is not None:
             self.blocks.run_once()
-        self._expire()
-        active = self._reassert()
-        self._select_new(active)
+        if self.settings.enabled:
+            self._expire()
+            active = self._reassert()
+            self._select_new(active)
 
     def _expire(self) -> None:
         try:
@@ -126,13 +134,18 @@ class Redirector:
             self.stop()
 
     def stop(self) -> None:
-        """Xoá mọi rule và đánh dấu các lượt đang hiệu lực là đã gỡ."""
+        """Dọn firewall và cập nhật trạng thái các lượt chuyển hướng, chặn IP."""
+        if self.blocks is not None:
+            self.blocks.stop()
         try:
             self.firewall.flush()
         except FirewallError as e:
             logger.error("Không xoá được rule khi dừng: %s", e)
+        self._release_redirects()
+        logger.info("Redirector đã dừng")
+
+    def _release_redirects(self) -> None:
         try:
             EventRepository.release_redirects()
         except Exception as e:
-            logger.error("Không cập nhật CSDL khi dừng: %s", e)
-        logger.info("Redirector đã dừng")
+            logger.error("Không cập nhật được trạng thái gỡ chuyển hướng: %s", e)
