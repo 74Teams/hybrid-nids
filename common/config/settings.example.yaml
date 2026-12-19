@@ -85,7 +85,7 @@ redis:
 
 redirect:
   # Chuyển hướng kết nối MỚI của IP đáng ngờ tới SSH/HTTP của victim sang honeypot (process nids_redirector, chỉ chạy trong Docker lab).
-  # Bỏ mục này hoặc để enabled: false thì redirector thoát ngay, không ảnh hưởng engine hay honeypot.
+  # enabled: false chỉ tắt chuyển hướng tự động. Redirector vẫn xử lý chặn/gỡ IP thủ công.
   enabled: true
   window_seconds: 60      # cửa sổ đếm cảnh báo
   min_alerts: 5           # đủ ngần này cảnh báo trong cửa sổ thì bị chuyển hướng
@@ -96,7 +96,7 @@ redirect:
   ports:                  # cổng gốc của victim: cổng honeypot
     22: 2222
     80: 8080
-  allowlist:              # IP/CIDR không bao giờ bị chuyển hướng (hạ tầng lab)
+  allowlist:              # IP/CIDR không bị chuyển hướng hoặc chặn (hạ tầng lab)
     - "127.0.0.0/8"
     - "172.28.0.1"        # gateway
     - "172.28.0.10"       # MySQL

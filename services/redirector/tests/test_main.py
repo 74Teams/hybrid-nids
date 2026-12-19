@@ -1,4 +1,4 @@
-"""Điểm vào `python -m nids.redirector`: mã thoát và log khi tắt hoặc iptables không dùng được."""
+"""Điểm vào `python -m nids.redirector`: khởi động worker và báo lỗi khi iptables không dùng được."""
 import logging
 
 import pytest
@@ -14,11 +14,13 @@ def no_real_init(monkeypatch):
     monkeypatch.setattr(entry, "setup_logging", lambda level: None)
 
 
-def test_disabled_exits_zero_with_warning(monkeypatch, caplog):
+def test_disabled_auto_redirect_still_runs_worker(monkeypatch):
     monkeypatch.setattr(entry, "get_redirect_settings", lambda: RedirectSettings(enabled=False))
-    caplog.set_level(logging.WARNING, logger="nids.redirector")
+    called = []
+    monkeypatch.setattr(entry.Redirector, "start", lambda self: called.append("start"))
+    monkeypatch.setattr(entry.Redirector, "run", lambda self: called.append("run"))
     assert entry.main() == 0
-    assert any("đang tắt" in r.getMessage() for r in caplog.records)
+    assert called == ["start", "run"]
 
 
 def test_unusable_iptables_exits_one_with_error(monkeypatch, caplog):
