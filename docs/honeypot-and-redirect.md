@@ -66,6 +66,7 @@ Process riêng `python -m nids.redirector` (service `nids_redirector`, chỉ ch�
 
 | Tham số `redirect` | Mặc định |
 |---|---|
+| `enabled` | `true` trong file mẫu (chỉ bật/tắt chuyển hướng tự động) |
 | `window_seconds` | 60 |
 | `min_alerts` | 5 |
 | `max_priority` | 2 |
