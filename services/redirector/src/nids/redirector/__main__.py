@@ -1,9 +1,9 @@
 """
-Process chuyển hướng IP đáng ngờ sang honeypot:
+Process chuyển hướng IP đáng ngờ sang honeypot và thực thi yêu cầu chặn IP:
 
     python -m nids.redirector
 
-Chạy chung network namespace với victim (cần NET_ADMIN và gói iptables). `redirect.enabled: false` thì thoát mã 0;
+Chạy chung network namespace với victim (cần NET_ADMIN và gói iptables). `redirect.enabled: false` tắt chuyển hướng tự động;
 iptables không dùng được thì thoát mã 1.
 """
 import logging
@@ -15,7 +15,7 @@ from nids.config import SETTINGS, get_redirect_settings
 from nids.db import init_db
 from nids.logger import setup_logging
 
-from .firewall import FirewallError, IptablesFirewall
+from .firewall import FirewallError, IptablesFirewall, BlockFirewall
 from .service import Redirector
 
 logger = logging.getLogger("nids.redirector")
@@ -24,14 +24,9 @@ logger = logging.getLogger("nids.redirector")
 def main() -> int:
     setup_logging(SETTINGS.get("system", {}).get("log_level", "INFO"))
     settings = get_redirect_settings()
-    if not settings.enabled:
-        logger.warning("Chuyển hướng đang tắt: đặt `redirect.enabled: true` trong config/settings.yaml "
-                       "(xem mục redirect trong settings.example.yaml) rồi chạy lại")
-        return 0
-
     init_db()
     stop_event = threading.Event()
-    redirector = Redirector(settings, IptablesFirewall(settings.ports), stop_event)
+    redirector = Redirector(settings, IptablesFirewall(settings.ports), stop_event, BlockFirewall())
     try:
         redirector.start()
     except FirewallError as e:

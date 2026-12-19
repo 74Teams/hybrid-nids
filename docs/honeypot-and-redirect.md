@@ -66,6 +66,7 @@ Process riêng `python -m nids.redirector` (service `nids_redirector`, chỉ ch�
 
 | Tham số `redirect` | Mặc định |
 |---|---|
+| `enabled` | `true` trong file mẫu (chỉ bật/tắt chuyển hướng tự động) |
 | `window_seconds` | 60 |
 | `min_alerts` | 5 |
 | `max_priority` | 2 |
@@ -83,4 +84,13 @@ Process riêng `python -m nids.redirector` (service `nids_redirector`, chỉ ch�
 - An toàn đầu vào: `src_ip` đến từ gói của attacker, nên chỉ IPv4 hợp lệ (kiểm bằng `ipaddress`) mới được đưa vào lệnh. Lệnh gọi bằng argv dựng sẵn, không qua shell.
 - Khi dừng (SIGTERM), redirector xoá toàn bộ rule và đánh dấu `removed_at`.
 
-**Chưa làm:** chặn hẳn (DROP), cổng khác ngoài 22/80, IPv6.
+## 6. Chặn IP thủ công
+
+Quản trị viên có thể mở chi tiết một cảnh báo trong System Logs, chọn **Chặn IP**, xác nhận IP nguồn, thời hạn 5/10/30/60 phút và lý do. API dùng `NIDS_API_KEY` để xác thực hành động chặn/gỡ. Trang quản lý chặn IP (`/blocks`) hiển thị trạng thái đang chờ, đang chặn, lỗi và lịch sử gỡ/hết hạn.
+
+- `redirect.enabled: false` tắt chính sách chuyển hướng tự động. Process redirector vẫn chạy, dùng `poll_interval` để xử lý yêu cầu chặn/gỡ từ CSDL. Cả hai chức năng cùng sử dụng `redirect.allowlist` để bảo vệ IP hạ tầng.
+- Chain `NIDS_BLOCK` thuộc bảng `filter`, được gọi từ `INPUT` trước các rule cho phép. DROP áp dụng cho mọi gói IPv4 từ IP nguồn vào namespace victim/honeypot, bao gồm TCP, ICMP và các kết nối đã mở.
+- Với một IP có cả NAT và DROP, gói đã qua `PREROUTING` vẫn bị DROP tại `INPUT`. Gỡ hoặc hết hạn DROP khôi phục kết nối mới theo chính sách chuyển hướng còn hiệu lực và thời hạn hiện có.
+- Sensor bắt gói trước firewall, vì vậy IP đang bị chặn vẫn có thể sinh cảnh báo. Dashboard dùng polling để theo dõi trạng thái, kể cả khi Redis tắt.
+
+Xem [kịch bản kiểm chứng Docker lab](manual-blocking-demo.md) để trình diễn vòng phát hiện, chặn, gỡ và chuyển hướng.

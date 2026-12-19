@@ -11,7 +11,7 @@
   <a class="brand" href="/">Hybrid<b>NIDS</b></a>
   <ul class="menu">
     <li><span tabindex="0">Services</span><ul><li><a href="/rules">Rules</a></li></ul></li>
-    <li><span tabindex="0">Status</span><ul><li><a href="/">Dashboard</a></li><li><a href="/logs">System Logs</a></li><li><a href="/traffic">Traffic</a></li></ul></li>
+    <li><span tabindex="0">Status</span><ul><li><a href="/">Dashboard</a></li><li><a href="/logs">System Logs</a></li><li><a href="/traffic">Traffic</a></li><li><a href="/blocks">Chặn IP</a></li></ul></li>
   </ul>
   <span class="status"><span id="dot" class="dot"></span><span id="status">Đang kết nối…</span></span>
 </nav>
@@ -76,10 +76,44 @@
 <dialog id="detail">
   <div class="panel-head"><span class="grow" id="d-title">Chi tiết</span>
     <button type="button" id="d-close" aria-label="Đóng">✕</button></div>
-  <div class="panel-body" id="d-body"></div>
+  <div class="panel-body">
+    <div class="actions">
+      <button type="button" class="btn-warning" id="block-ip" disabled>Chặn IP</button>
+      <a class="btn" href="/blocks">Quản lý chặn IP</a>
+      <span id="block-status" class="grow" role="status" aria-live="polite"></span>
+    </div>
+    <p class="note">Sensor bắt gói trước firewall nên IP đang bị chặn vẫn có thể sinh cảnh báo. Khi gỡ chặn, chuyển hướng sang honeypot có thể tiếp tục nếu lượt chuyển hướng còn hiệu lực.</p>
+    <div id="d-body"></div>
+  </div>
+</dialog>
+
+<dialog id="block-confirm" aria-labelledby="block-confirm-title">
+  <div class="panel-head"><span class="grow" id="block-confirm-title">Xác nhận chặn IP</span></div>
+  <form class="panel-body" id="block-form">
+    <p id="block-target"></p>
+    <p id="block-alert"></p>
+    <div class="flash warn">Toàn bộ lưu lượng IPv4 từ IP nguồn tới victim, mọi cổng và giao thức, kể cả kết nối đang mở, sẽ bị DROP.</div>
+    <div class="form-row">
+      <label for="block-duration">Thời hạn</label>
+      <select id="block-duration" required>
+        <option value="5">5 phút</option><option value="10" selected>10 phút</option>
+        <option value="30">30 phút</option><option value="60">60 phút</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label for="block-reason">Lý do bổ sung</label>
+      <input id="block-reason" maxlength="500" placeholder="Tuỳ chọn">
+    </div>
+    <div class="actions">
+      <span class="grow"></span>
+      <button type="button" id="block-cancel">Huỷ</button>
+      <button type="submit" class="btn-warning">Xác nhận chặn</button>
+    </div>
+  </form>
 </dialog>
 
 <script src="/static/live.js?v=2"></script>
+<script src="/static/blocks.js?v=1"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const TABS = {
@@ -103,6 +137,7 @@ const SESSION_PAGE = 20;
 let offset = 0, total = 0, stopLive = null;
 // Popup đang mở: giữ ngoài renderRows để tự làm mới vẫn cập nhật được nội dung popup
 let openKey = null, openAlert = null, view = { tab: "events", page: 0 };
+let blockVersion = 0, blockBusy = false;
 const cache = {};   // key dòng -> { events, raw } (phiên) hoặc { detail }
 const rowKey = (a) => a.session_id || "e" + a.id;
 // shortcut: cắt tiền tố "HONEYPOT <loại> [<công cụ>] " bằng regex; lệnh bắt đầu bằng "[...]" mà không có công cụ sẽ bị cắt nhầm, chỉ ảnh hưởng hiển thị (Raw log vẫn đủ)
@@ -260,6 +295,9 @@ function openRow(a) {
   $("d-title").textContent = a.session_id ? `Phiên ${a.protocol.toUpperCase()} – ${a.src_ip}` : `Sự kiện #${a.id} – ${shortSummary(a)}`;
   fillBody(a);
   $("detail").showModal();
+  $("block-ip").disabled = true;
+  $("block-status").textContent = "Đang tải trạng thái chặn…";
+  refreshBlock();
   refresh(a);
 }
 
@@ -361,6 +399,60 @@ function sessionView(a, c) {
   return [meta, fieldsView(a), tabs, table, pager];
 }
 
+async function refreshBlock() {
+  if (!openAlert || blockBusy) return;
+  const a = openAlert, version = ++blockVersion;
+  try {
+    const [configResponse, blocksResponse] = await Promise.all([
+      fetch("/api/blocks/config"),
+      fetch("/api/blocks/?ip=" + encodeURIComponent(a.src_ip)),
+    ]);
+    if (!configResponse.ok || !blocksResponse.ok) throw new Error("Không đọc được trạng thái chặn IP");
+    const config = await configResponse.json(), blocks = await blocksResponse.json();
+    if (version !== blockVersion || !openAlert) return;
+    const block = blocks[0];
+    const state = block ? (BLOCK_STATUS[block.status] || block.status) +
+      " · " + a.src_ip + " · Hạn " + new Date(block.expires_at).toLocaleString("vi-VN") +
+      (block.updated_at ? " · Cập nhật " + new Date(block.updated_at).toLocaleString("vi-VN") : "") +
+      (block.last_error ? " · " + block.last_error : "") : "Chưa có lượt chặn";
+    $("block-status").textContent = state + (config.write_enabled ? "" : " · Chế độ chỉ xem (chưa cấu hình API key)");
+    $("block-ip").disabled = !config.write_enabled || (block && BLOCK_OPEN.has(block.status));
+  } catch (e) {
+    if (version !== blockVersion || !openAlert) return;
+    $("block-ip").disabled = true;
+    $("block-status").textContent = e.message;
+  }
+}
+
+function confirmBlock() {
+  if (!openAlert || blockBusy) return;
+  const a = openAlert;
+  $("block-target").textContent = "IP nguồn " + a.src_ip + " → IP đích " + a.dst_ip;
+  $("block-alert").textContent = "Cảnh báo #" + a.id + " · " + sourceLabel(a) + " · P" + a.severity
+    + " · " + shortSummary(a);
+  $("block-form").reset();
+  $("block-confirm").showModal();
+}
+
+async function requestBlock(event) {
+  event.preventDefault();
+  if (!openAlert || blockBusy) return;
+  const a = openAlert;
+  const body = { alert_id: a.id, ttl_minutes: Number($("block-duration").value), reason: $("block-reason").value };
+  $("block-confirm").close();
+  blockBusy = true;
+  ++blockVersion;
+  $("block-ip").disabled = true;
+  try {
+    await postBlockChange("/api/blocks/", body);
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    blockBusy = false;
+    refreshBlock();
+  }
+}
+
 async function deleteOne(id) {
   if (!confirm("Xoá cảnh báo #" + id + "?")) return;
   await fetch("/api/alerts/" + id, { method: "DELETE" });
@@ -379,7 +471,11 @@ function syncLive() {
 $("auto").addEventListener("change", syncLive);
 $("toggle").addEventListener("click", () => setPanel($("filter").hidden));
 $("d-close").addEventListener("click", () => $("detail").close());
-$("detail").addEventListener("close", () => { openKey = openAlert = null; });
+$("detail").addEventListener("close", () => { openKey = openAlert = null; ++blockVersion; });
+$("block-ip").addEventListener("click", confirmBlock);
+$("block-cancel").addEventListener("click", () => $("block-confirm").close());
+$("block-form").addEventListener("submit", requestBlock);
+setInterval(refreshBlock, 5000);
 $("delete").addEventListener("click", async () => {
   const q = filterQuery();
   const n = Number((await fetch("/api/alerts/?limit=0&" + q)).headers.get("X-Total-Count") || 0);
