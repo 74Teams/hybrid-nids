@@ -4,8 +4,9 @@ Chỉ nhận IPv4 hợp lệ và luôn gọi iptables với argv dựng sẵn (k
 """
 import ipaddress
 import logging
+import shlex
 import subprocess
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Set
 
 logger = logging.getLogger("nids.redirector")
 
@@ -40,8 +41,7 @@ class IptablesRunner:
         self.table = table
         self._runner = runner or default_runner
 
-    def _run(self, args: List[str], check: bool = True) -> int:
-        """Chạy iptables với bảng đã cấu hình; trả về mã thoát. `check=False` cho phép mã khác 0 (lệnh kiểm tra `-C`, `-S`)."""
+    def _execute(self, args: List[str], check: bool = True) -> subprocess.CompletedProcess:
         argv = ["iptables", "-w", "-t", self.table, *args]
         try:
             result = self._runner(argv)
@@ -49,7 +49,11 @@ class IptablesRunner:
             raise FirewallError(f"Không chạy được {' '.join(argv)}: {e}")
         if check and result.returncode != 0:
             raise FirewallError(f"{' '.join(argv)} trả mã {result.returncode}: {(result.stderr or '').strip()}")
-        return result.returncode
+        return result
+
+    def _run(self, args: List[str], check: bool = True) -> int:
+        """Chạy iptables với bảng đã cấu hình; trả về mã thoát."""
+        return self._execute(args, check).returncode
 
     def check_available(self) -> None:
         """Ném FirewallError nếu iptables không dùng được."""
@@ -103,32 +107,87 @@ class BlockFirewall(IptablesRunner):
     def __init__(self, runner: Optional[Runner] = None):
         super().__init__("filter", runner)
 
+    def _snapshot(self) -> Dict[str, List[List[str]]]:
+        """Đọc toàn bảng để phân biệt chain thực sự thiếu với lỗi truy vấn iptables."""
+        result = self._execute(["-S"])
+        chains: Dict[str, List[List[str]]] = {}
+        try:
+            for line in result.stdout.splitlines():
+                op, chain, *rule = shlex.split(line)
+                if op in ("-P", "-N"):
+                    chains[chain] = []
+                elif op == "-A":
+                    chains[chain].append(rule)
+                else:
+                    raise ValueError(line)
+            if "INPUT" not in chains:
+                raise ValueError("thiếu chain INPUT")
+        except (KeyError, ValueError) as exc:
+            raise FirewallError(f"Không đọc được bảng filter: {exc}") from exc
+        return chains
+
+    def _drop_ip(self, rule: List[str]) -> Optional[str]:
+        if len(rule) != 4 or rule[0] != "-s" or rule[2:] != ["-j", "DROP"]:
+            return None
+        try:
+            network = ipaddress.IPv4Network(rule[1], strict=False)
+        except ValueError:
+            return None
+        if network.prefixlen == 32:
+            return str(network.network_address)
+        return None
+
     def ensure_setup(self) -> None:
-        self.check_available()
-        if not self._exists(["-S", BLOCK_CHAIN]):
+        chains = self._snapshot()
+        if BLOCK_CHAIN not in chains:
             self._run(["-N", BLOCK_CHAIN])
-        if not self._exists(["-C", "INPUT", "-j", BLOCK_CHAIN]):
-            self._run(["-I", "INPUT", "1", "-j", BLOCK_CHAIN])
+        jump = ["-j", BLOCK_CHAIN]
+        if chains["INPUT"][:1] != [jump] or chains["INPUT"].count(jump) != 1:
+            for rule in chains["INPUT"]:
+                if rule == jump:
+                    self._run(["-D", "INPUT", *rule])
+            self._run(["-I", "INPUT", "1", *jump])
+
+    def prune(self, known_ips: Set[str]) -> None:
+        """Dọn rule lạ, trùng và rule không thuộc lượt chặn trong chain riêng."""
+        seen = set()
+        for rule in self._snapshot().get(BLOCK_CHAIN, []):
+            ip = self._drop_ip(rule)
+            if ip not in known_ips or ip in seen:
+                try:
+                    self._run(["-D", BLOCK_CHAIN, *rule])
+                except FirewallError as exc:
+                    logger.error("Không dọn được rule DROP cũ: %s", exc)
+            else:
+                seen.add(ip)
+
+    def _drop_ips(self, chains: Dict[str, List[List[str]]]) -> List[str]:
+        ips = [self._drop_ip(rule) for rule in chains.get(BLOCK_CHAIN, [])]
+        if None in ips:
+            raise FirewallError(f"{BLOCK_CHAIN} chứa rule chưa được đồng bộ")
+        return ips
 
     def add(self, ip: str) -> None:
         ip = normalize_ip(ip)
         self.ensure_setup()
-        rule = ["-s", ip, "-j", "DROP"]
-        if not self._exists(["-C", BLOCK_CHAIN, *rule]):
-            self._run(["-A", BLOCK_CHAIN, *rule])
-        self._run(["-C", BLOCK_CHAIN, *rule])
+        chains = self._snapshot()
+        if ip not in self._drop_ips(chains):
+            self._run(["-A", BLOCK_CHAIN, "-s", ip, "-j", "DROP"])
+        chains = self._snapshot()
+        if chains["INPUT"][:1] != [["-j", BLOCK_CHAIN]] or ip not in self._drop_ips(chains):
+            raise FirewallError(f"Chưa xác nhận được DROP cho {ip}")
 
     def remove(self, ip: str) -> None:
         ip = normalize_ip(ip)
-        self.check_available()
-        if not self._exists(["-S", BLOCK_CHAIN]):
-            return
-        rule = ["-s", ip, "-j", "DROP"]
-        while self._exists(["-C", BLOCK_CHAIN, *rule]):
-            self._run(["-D", BLOCK_CHAIN, *rule])
+        for rule in self._snapshot().get(BLOCK_CHAIN, []):
+            if self._drop_ip(rule) == ip:
+                self._run(["-D", BLOCK_CHAIN, *rule])
+        if ip in self._drop_ips(self._snapshot()):
+            raise FirewallError(f"DROP cho {ip} vẫn tồn tại")
 
-    def _exists(self, args: List[str]) -> bool:
-        code = self._run(args, check=False)
-        if code not in (0, 1):
-            raise FirewallError(f"Không kiểm tra được iptables {args}: mã {code}")
-        return code == 0
+    def flush(self) -> None:
+        """Chỉ dọn rule thuộc chain DROP của tính năng và xác nhận đã dọn."""
+        if BLOCK_CHAIN in self._snapshot():
+            self._run(["-F", BLOCK_CHAIN])
+        if self._snapshot().get(BLOCK_CHAIN):
+            raise FirewallError(f"{BLOCK_CHAIN} vẫn còn rule")

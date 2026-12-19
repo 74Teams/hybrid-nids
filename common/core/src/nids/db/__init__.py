@@ -53,9 +53,15 @@ def _add_missing_columns() -> None:
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE events ADD COLUMN session_id VARCHAR(32)"))
     inspector = inspect(engine)
-    if inspector.has_table("blocks") and "remove_requested_at" not in {c["name"] for c in inspector.get_columns("blocks")}:
+    if inspector.has_table("blocks"):
+        columns = {c["name"] for c in inspector.get_columns("blocks")}
         with engine.begin() as conn:
-            conn.execute(text("ALTER TABLE blocks ADD COLUMN remove_requested_at DATETIME"))
+            if "remove_requested_at" not in columns:
+                conn.execute(text("ALTER TABLE blocks ADD COLUMN remove_requested_at DATETIME"))
+            if "updated_at" not in columns:
+                conn.execute(text("ALTER TABLE blocks ADD COLUMN updated_at DATETIME"))
+            conn.execute(text("UPDATE blocks SET updated_at = COALESCE(removed_at, remove_requested_at, "
+                              "applied_at, requested_at) WHERE updated_at IS NULL"))
     existing = {i["name"] for i in inspect(engine).get_indexes("events")}
     for index in EventModel.__table__.indexes:
         if index.name not in existing:

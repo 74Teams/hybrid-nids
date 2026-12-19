@@ -1,7 +1,9 @@
 import logging
+from contextlib import contextmanager
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.exc import SQLAlchemyError
 
 from nids.api.auth import require_api_key, writes_enabled
 from nids.blocking import BlockPolicy
@@ -12,6 +14,15 @@ from nids.db.repository import EventRepository
 
 logger = logging.getLogger("nids.api")
 router = APIRouter(prefix="/api/blocks", tags=["Blocks"])
+
+
+@contextmanager
+def block_db_operation():
+    try:
+        yield
+    except SQLAlchemyError as exc:
+        logger.error("Không truy cập được CSDL lượt chặn: %s", exc)
+        raise HTTPException(503, "CSDL lượt chặn chưa sẵn sàng, vui lòng thử lại") from exc
 
 
 class BlockRequest(BaseModel):
@@ -38,12 +49,14 @@ def block_dict(row: BlockModel) -> dict:
         "applied_at": iso_utc(row.applied_at), "removed_at": iso_utc(row.removed_at),
         "remove_requested_at": iso_utc(row.remove_requested_at),
         "last_error": row.last_error,
+        "updated_at": iso_utc(row.updated_at or row.removed_at or row.remove_requested_at or row.applied_at or row.requested_at),
     }
 
 
 @router.post("/", dependencies=[Depends(require_api_key)])
 def request_block(request: BlockRequest):
-    alert = EventRepository.get_event(request.alert_id)
+    with block_db_operation():
+        alert = EventRepository.get_event(request.alert_id)
     if alert is None:
         raise HTTPException(404, "Không tìm thấy cảnh báo")
     try:
@@ -52,7 +65,8 @@ def request_block(request: BlockRequest):
         raise HTTPException(400, str(exc))
     except PermissionError as exc:
         raise HTTPException(403, str(exc))
-    block = BlockRepository.request(alert, ip, ttl_seconds=request.ttl_minutes * 60, reason=request.reason)
+    with block_db_operation():
+        block = BlockRepository.request(alert, ip, ttl_seconds=request.ttl_minutes * 60, reason=request.reason)
     logger.info("Yêu cầu chặn IP %s từ cảnh báo #%d, lượt #%d", ip, alert.id, block.id)
     return block_dict(block)
 
@@ -60,7 +74,8 @@ def request_block(request: BlockRequest):
 @router.get("/")
 def list_blocks(ip: str | None = None, active: bool | None = None,
                 limit: int = Query(200, ge=1, le=500), offset: int = Query(0, ge=0)):
-    return [block_dict(block) for block in BlockRepository.list(ip=ip, active=active, limit=limit, offset=offset)]
+    with block_db_operation():
+        return [block_dict(block) for block in BlockRepository.list(ip=ip, active=active, limit=limit, offset=offset)]
 
 @router.get("/config")
 def block_config():
@@ -68,7 +83,8 @@ def block_config():
 
 @router.get("/{block_id}")
 def get_block(block_id: int):
-    block = BlockRepository.get(block_id)
+    with block_db_operation():
+        block = BlockRepository.get(block_id)
     if block is None:
         raise HTTPException(404, "Không tìm thấy lượt chặn")
     return block_dict(block)
@@ -76,7 +92,8 @@ def get_block(block_id: int):
 
 @router.post("/{block_id}/remove", dependencies=[Depends(require_api_key)])
 def request_remove(block_id: int):
-    block = BlockRepository.request_remove(block_id)
+    with block_db_operation():
+        block = BlockRepository.request_remove(block_id)
     if block is None:
         raise HTTPException(404, "Không tìm thấy lượt chặn")
     return block_dict(block)

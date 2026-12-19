@@ -99,6 +99,7 @@ class BlockModel(Base):
     removed_at = Column(DateTime, nullable=True)
     status = Column(String(20), nullable=False, default="pending")
     last_error = Column(Text, nullable=True)
+    updated_at = Column(DateTime, nullable=True)
 
 
 class EventPayloadModel(Base):
