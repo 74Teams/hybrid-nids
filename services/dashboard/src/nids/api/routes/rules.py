@@ -4,15 +4,14 @@ Quản lý rule: xem, bật/tắt category (file .rules), override theo SID và 
 API chỉ ghi file trong data/rules/ (state.yaml, custom.rules); engine tự nạp lại khi thấy file đổi
 (nids/engine/main.py::RuleReloader), nên mọi thao tác ghi trả về "reload": "pending".
 """
-import os
-import secrets
 import threading
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
+from nids.api.auth import require_api_key
 from nids.config import SETTINGS
 from nids.engine.rule_manager import RuleManager
 
@@ -21,22 +20,11 @@ router = APIRouter(prefix="/api/rules", tags=["Rules"])
 # Dải SID theo .claude/rules/snort-rules.md: (sid - 1000000) // 100
 GROUPS = {0: "WEB-ATTACK", 1: "SCAN", 2: "DOS", 3: "AUTH", 4: "MALWARE-C2", 5: "RECON"}
 
-API_KEY_ENV = "NIDS_API_KEY"
 MAX_CUSTOM_BYTES = 1_000_000
 PENDING = {"reload": "pending"}
 
 # Các thao tác ghi đều là đọc-sửa-ghi state.yaml: khoá để hai request đồng thời không ghi đè nhau
 _write_lock = threading.Lock()
-
-
-def require_api_key(x_api_key: Optional[str] = Header(None)) -> None:
-    """Thao tác ghi rule cần header X-API-Key khớp biến môi trường NIDS_API_KEY."""
-    # shortcut: chỉ bảo vệ các endpoint ghi rule; DELETE /api/alerts vẫn mở cho tới khi có xác thực chung (#15)
-    expected = os.environ.get(API_KEY_ENV)
-    if not expected:
-        raise HTTPException(503, f"Chưa đặt biến môi trường {API_KEY_ENV} nên chức năng sửa rule đang bị khoá")
-    if not x_api_key or not secrets.compare_digest(x_api_key, expected):
-        raise HTTPException(401, "Sai hoặc thiếu API key (header X-API-Key)")
 
 
 def _manager() -> RuleManager:
