@@ -217,6 +217,7 @@ def test_existing_block_history_survives_upgrade(monkeypatch, tmp_path):
     Base.metadata.create_all(engine)
     with engine.begin() as conn:
         conn.execute(text("ALTER TABLE blocks DROP COLUMN remove_requested_at"))
+        conn.execute(text("ALTER TABLE blocks DROP COLUMN updated_at"))
         conn.execute(text(
             "INSERT INTO blocks (id, ip, alert_id, source_type, attack_type, request_source, reason, "
             "requested_at, expires_at, removed_at, status) VALUES "
@@ -231,4 +232,28 @@ def test_existing_block_history_survives_upgrade(monkeypatch, tmp_path):
     assert row["id"] == 1 and row["alert_id"] == 222
     assert row["status"] == "expired" and row["remove_requested_at"] is None
     assert row["reason"] == "Lượt trước"
+    assert row["updated_at"] == row["removed_at"]
     engine.dispose()
+
+
+def test_block_api_returns_retryable_error_when_database_is_unavailable(client, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    alert = save_alert()
+    block = client.post("/api/blocks/", headers=KEY, json={"alert_id": alert.id}).json()
+
+    def unavailable():
+        raise OperationalError("connect", None, OSError("database unavailable"))
+
+    with monkeypatch.context() as outage:
+        outage.setattr(database, "SessionLocal", unavailable)
+        responses = [
+            client.get("/api/blocks/"),
+            client.get(f"/api/blocks/{block['id']}"),
+            client.post("/api/blocks/", headers=KEY, json={"alert_id": alert.id}),
+            client.post(f"/api/blocks/{block['id']}/remove", headers=KEY),
+        ]
+        assert all(response.status_code == 503 for response in responses)
+        assert all("CSDL" in response.json()["detail"] for response in responses)
+    assert client.get(f"/api/blocks/{block['id']}").json() == block
+    assert client.post(f"/api/blocks/{block['id']}/remove", headers=KEY).json()["status"] == "remove_pending"

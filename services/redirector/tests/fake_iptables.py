@@ -1,5 +1,6 @@
 """iptables giả cho test: hiểu đúng tập lệnh mà `IptablesFirewall` dùng và giữ trạng thái chain/rule trong bộ nhớ."""
 import subprocess
+import shlex
 from typing import List
 
 
@@ -20,7 +21,15 @@ class FakeIptables:
         ok = subprocess.CompletedProcess(argv, 0, "", "")
         bad = subprocess.CompletedProcess(argv, 1, "", "không có")
         if op == "-S":
-            return ok if not rest or rest[0] in chains else bad
+            if rest and rest[0] not in chains:
+                return bad
+            lines = []
+            for chain, rules in chains.items():
+                if rest and chain != rest[0]:
+                    continue
+                lines.append(f"-P {chain} ACCEPT" if chain in ("INPUT", "PREROUTING") else f"-N {chain}")
+                lines.extend(shlex.join(["-A", chain, *rule]) for rule in rules)
+            return subprocess.CompletedProcess(argv, 0, "\n".join(lines), "")
         if op == "-N":
             if rest[0] in chains:
                 return bad

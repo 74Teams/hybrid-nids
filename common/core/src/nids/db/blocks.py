@@ -24,7 +24,7 @@ class BlockRepository:
             block = BlockModel(
                 ip=ip, open_ip=ip, alert_id=alert.id, source_type=alert.source_type or "RULE_ENGINE",
                 attack_type=alert.attack_type, reason=alert_reason,
-                requested_at=now, expires_at=now + timedelta(seconds=ttl_seconds), status="pending",
+                requested_at=now, expires_at=now + timedelta(seconds=ttl_seconds), status="pending", updated_at=now,
             )
             session.add(block)
             try:
@@ -61,11 +61,13 @@ class BlockRepository:
         """Ghi nhận yêu cầu gỡ một lần, giữ nguyên lịch sử và kết quả gỡ lỗi."""
         from nids.db import SessionLocal
         with SessionLocal() as session:
+            now = utc_now()
             session.query(BlockModel).filter(
                 BlockModel.id == block_id, BlockModel.open_ip.is_not(None),
                 BlockModel.remove_requested_at.is_(None),
             ).update({
-                BlockModel.remove_requested_at: utc_now(),
+                BlockModel.remove_requested_at: now,
+                BlockModel.updated_at: now,
                 BlockModel.status: case(
                     (BlockModel.status == "remove_error", "remove_error"), else_="remove_pending"
                 ),
@@ -83,12 +85,15 @@ class BlockRepository:
     def update(block_id: int, **values: Any) -> None:
         from nids.db import SessionLocal
         with SessionLocal() as session:
-            if values.get("status") in ("active", "apply_error"):
+            values.setdefault("updated_at", utc_now())
+            if values.get("status") in ("active", "apply_error", "pending"):
                 # API có thể yêu cầu gỡ trong lúc redirector đang áp dụng DROP.
                 # Giữ trạng thái chờ gỡ, nhưng vẫn ghi kết quả của lần áp dụng.
                 values["status"] = case(
                     (BlockModel.remove_requested_at.is_not(None), "remove_pending"),
                     else_=values["status"],
                 )
-            session.query(BlockModel).filter_by(id=block_id).update(values, synchronize_session=False)
+            session.query(BlockModel).filter(
+                BlockModel.id == block_id, BlockModel.open_ip.is_not(None),
+            ).update(values, synchronize_session=False)
             session.commit()

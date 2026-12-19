@@ -76,6 +76,7 @@ function render(rows, writesEnabled) {
     const removed = el("td", "nw", "Yêu cầu " + fmtTime(block.remove_requested_at));
     removed.append(el("span", "sub", "Hoàn tất " + fmtTime(block.removed_at)));
     const state = el("td", "", BLOCK_STATUS[block.status] || block.status);
+    state.append(el("span", "sub", "Cập nhật " + fmtTime(block.updated_at)));
     if (block.last_error) state.append(el("span", "sub", block.last_error));
     const actions = el("td");
     if (BLOCK_OPEN.has(block.status)) {
