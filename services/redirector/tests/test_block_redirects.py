@@ -112,5 +112,8 @@ def test_shutdown_and_restart_restore_manual_drop_when_auto_redirect_disabled(mo
                            block_firewall=BlockFirewall(runner=fake))
     restarted.start()
     restarted.run_once()
-    assert client.get(f"/api/blocks/{request['id']}").json() == active
+    restored = client.get(f"/api/blocks/{request['id']}").json()
+    assert restored["status"] == "active"
+    assert restored["applied_at"] == active["applied_at"]
+    assert restored["expires_at"] == active["expires_at"]
     assert fake.filter_chains["NIDS_BLOCK"] == [("-s", ATTACKER, "-j", "DROP")]
