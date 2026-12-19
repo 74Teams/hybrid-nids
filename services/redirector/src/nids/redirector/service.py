@@ -7,9 +7,11 @@ import logging
 import threading
 from typing import List, Optional, Set
 
+from nids.blocking import BlockPolicy
 from nids.config import RedirectSettings
 from nids.db.repository import EventRepository
-from nids.redirector.firewall import FirewallError, IptablesFirewall
+from nids.redirector.block_service import BlockService
+from nids.redirector.firewall import FirewallError, IptablesFirewall, BlockFirewall
 
 logger = logging.getLogger("nids.redirector")
 
@@ -29,8 +31,10 @@ class RedirectPolicy:
 
 
 class Redirector:
-    def __init__(self, settings: RedirectSettings, firewall: IptablesFirewall, stop_event: Optional[threading.Event] = None):
+    def __init__(self, settings: RedirectSettings, firewall: IptablesFirewall, stop_event: Optional[threading.Event] = None,
+                 block_firewall: Optional[BlockFirewall] = None):
         self.settings = settings
+        self.blocks = BlockService(block_firewall, BlockPolicy(settings.allowlist)) if block_firewall else None
         self.firewall = firewall
         self.policy = RedirectPolicy(settings.allowlist)
         self.stop_event = stop_event or threading.Event()
@@ -51,6 +55,8 @@ class Redirector:
 
     def run_once(self) -> None:
         """Một chu kỳ; không bao giờ ném lỗi."""
+        if self.blocks is not None:
+            self.blocks.run_once()
         self._expire()
         active = self._reassert()
         self._select_new(active)

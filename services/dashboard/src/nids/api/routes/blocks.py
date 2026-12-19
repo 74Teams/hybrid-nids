@@ -1,0 +1,63 @@
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from nids.api.auth import require_api_key, writes_enabled
+from nids.blocking import BlockPolicy
+from nids.config import get_redirect_settings
+from nids.db.blocks import BlockRepository
+from nids.db.models import BlockModel, iso_utc
+from nids.db.repository import EventRepository
+
+logger = logging.getLogger("nids.api")
+router = APIRouter(prefix="/api/blocks", tags=["Blocks"])
+
+
+class BlockRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    alert_id: int = Field(gt=0, strict=True)
+
+
+def block_dict(row: BlockModel) -> dict:
+    return {
+        "id": row.id, "ip": row.ip, "alert_id": row.alert_id,
+        "source_type": row.source_type, "attack_type": row.attack_type,
+        "request_source": row.request_source, "reason": row.reason, "status": row.status,
+        "requested_at": iso_utc(row.requested_at), "expires_at": iso_utc(row.expires_at),
+        "applied_at": iso_utc(row.applied_at), "removed_at": iso_utc(row.removed_at),
+        "last_error": row.last_error,
+    }
+
+
+@router.post("/", dependencies=[Depends(require_api_key)])
+def request_block(request: BlockRequest):
+    alert = EventRepository.get_event(request.alert_id)
+    if alert is None:
+        raise HTTPException(404, "Không tìm thấy cảnh báo")
+    try:
+        ip = BlockPolicy(get_redirect_settings().allowlist).validate(alert.src_ip)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc))
+    block = BlockRepository.request(alert, ip)
+    logger.info("Yêu cầu chặn IP %s từ cảnh báo #%d, lượt #%d", ip, alert.id, block.id)
+    return block_dict(block)
+
+
+@router.get("/")
+def list_blocks(ip: str | None = None):
+    return [block_dict(block) for block in BlockRepository.list(ip=ip)]
+
+@router.get("/config")
+def block_config():
+    return {"write_enabled": writes_enabled()}
+
+@router.get("/{block_id}")
+def get_block(block_id: int):
+    block = BlockRepository.get(block_id)
+    if block is None:
+        raise HTTPException(404, "Không tìm thấy lượt chặn")
+    return block_dict(block)

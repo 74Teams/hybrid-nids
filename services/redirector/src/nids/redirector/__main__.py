@@ -15,7 +15,7 @@ from nids.config import SETTINGS, get_redirect_settings
 from nids.db import init_db
 from nids.logger import setup_logging
 
-from .firewall import FirewallError, IptablesFirewall
+from .firewall import FirewallError, IptablesFirewall, BlockFirewall
 from .service import Redirector
 
 logger = logging.getLogger("nids.redirector")
@@ -31,7 +31,7 @@ def main() -> int:
 
     init_db()
     stop_event = threading.Event()
-    redirector = Redirector(settings, IptablesFirewall(settings.ports), stop_event)
+    redirector = Redirector(settings, IptablesFirewall(settings.ports), stop_event, BlockFirewall())
     try:
         redirector.start()
     except FirewallError as e:
