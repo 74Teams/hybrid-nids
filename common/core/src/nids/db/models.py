@@ -95,6 +95,7 @@ class BlockModel(Base):
     requested_at = Column(DateTime, nullable=False, default=utc_now)
     expires_at = Column(DateTime, nullable=False, index=True)
     applied_at = Column(DateTime, nullable=True)
+    remove_requested_at = Column(DateTime, nullable=True)
     removed_at = Column(DateTime, nullable=True)
     status = Column(String(20), nullable=False, default="pending")
     last_error = Column(Text, nullable=True)

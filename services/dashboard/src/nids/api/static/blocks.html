@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hybrid NIDS – Chặn IP</title>
+<link rel="stylesheet" href="/static/style.css?v=2">
+</head>
+<body>
+<nav class="navbar">
+  <a class="brand" href="/">Hybrid<b>NIDS</b></a>
+  <ul class="menu">
+    <li><span tabindex="0">Services</span><ul><li><a href="/rules">Rules</a></li></ul></li>
+    <li><span tabindex="0">Status</span><ul><li><a href="/">Dashboard</a></li><li><a href="/logs">System Logs</a></li><li><a href="/traffic">Traffic</a></li><li><a href="/blocks">Chặn IP</a></li></ul></li>
+  </ul>
+  <span class="status"><span id="dot" class="dot"></span><span id="status" role="status">Đang kết nối…</span></span>
+</nav>
+<div class="crumb-wrap"><div class="breadcrumb"><a href="/">Status</a><span class="sep">/</span><span class="cur">Chặn IP</span></div></div>
+<main>
+  <nav class="tabs" aria-label="Danh sách lượt chặn">
+    <a id="tab-open" href="#open">Đang xử lý / Đang chặn</a>
+    <a id="tab-history" href="#history">Lịch sử</a>
+  </nav>
+  <div id="write-warning" class="flash warn" hidden>Chế độ chỉ xem (chưa cấu hình API key).</div>
+  <div id="flash" class="flash" role="status" hidden></div>
+  <section class="panel">
+    <div class="panel-head"><span class="grow" id="title">Các lượt chặn IP</span>
+      <button type="button" id="reload">Làm mới</button></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>IP nguồn / Lượt</th><th>Cảnh báo</th><th>Lý do</th><th>Yêu cầu / Áp dụng</th><th>Hạn / Còn lại</th><th>Gỡ chặn</th><th>Trạng thái / Lỗi</th><th>Thao tác</th></tr></thead>
+        <tbody id="block-rows"></tbody>
+      </table>
+      <div id="empty" class="empty">Đang tải…</div>
+    </div>
+    <div class="pager">
+      <span id="range">0 lượt</span>
+      <span><button type="button" id="prev" disabled>‹ Trước</button> <button type="button" id="next" disabled>Sau ›</button></span>
+    </div>
+  </section>
+  <p class="note">Tạo lượt chặn từ chi tiết cảnh báo trên trang <a href="/logs">System Logs</a>. Redirector tự thử lại khi có lỗi áp dụng hoặc gỡ chặn.</p>
+</main>
+<script src="/static/blocks.js?v=1"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const PAGE_SIZE = 50;
+let active = true, offset = 0, version = 0, busy = false;
+const fmtTime = (iso) => iso ? new Date(iso).toLocaleString("vi-VN") : "–";
+
+function el(tag, cls, text) {
+  const element = document.createElement(tag);
+  if (cls) element.className = cls;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function remaining(block) {
+  if (!BLOCK_OPEN.has(block.status)) return "–";
+  const seconds = Math.max(0, Math.ceil((Date.parse(block.expires_at) - Date.now()) / 1000));
+  return Math.floor(seconds / 60) + " phút " + seconds % 60 + " giây";
+}
+
+function render(rows, writesEnabled) {
+  const focusId = document.activeElement.id;
+  const tableRows = rows.slice(0, PAGE_SIZE).map(block => {
+    const tr = el("tr");
+    const ip = el("td", "nw", block.ip);
+    ip.append(el("span", "sub", "Lượt #" + block.id));
+    const alert = el("td", "", "#" + block.alert_id + " · " + block.source_type);
+    alert.append(el("span", "sub", block.attack_type));
+    const requested = el("td", "nw", fmtTime(block.requested_at));
+    requested.append(el("span", "sub", "Áp dụng " + fmtTime(block.applied_at)));
+    const expires = el("td", "nw", fmtTime(block.expires_at));
+    expires.append(el("span", "sub", remaining(block)));
+    const removed = el("td", "nw", "Yêu cầu " + fmtTime(block.remove_requested_at));
+    removed.append(el("span", "sub", "Hoàn tất " + fmtTime(block.removed_at)));
+    const state = el("td", "", BLOCK_STATUS[block.status] || block.status);
+    if (block.last_error) state.append(el("span", "sub", block.last_error));
+    const actions = el("td");
+    if (BLOCK_OPEN.has(block.status)) {
+      const button = el("button", "btn-warning", block.status === "remove_error" ? "Yêu cầu gỡ lại" : "Gỡ chặn");
+      button.id = "remove-" + block.id;
+      button.type = "button";
+      button.disabled = !writesEnabled || block.status === "remove_pending";
+      button.addEventListener("click", () => requestRemove(block, button));
+      actions.append(button);
+    }
+    tr.append(ip, alert, el("td", "msg", block.reason), requested, expires, removed, state, actions);
+    return tr;
+  });
+  $("block-rows").replaceChildren(...tableRows);
+  $("empty").hidden = tableRows.length > 0;
+  $("empty").textContent = active ? "Không có lượt chặn đang xử lý hoặc hiệu lực." : "Chưa có lượt chặn đã kết thúc.";
+  $("range").textContent = tableRows.length ? (offset + 1) + "–" + (offset + tableRows.length) + " lượt" : "0 lượt";
+  $("prev").disabled = offset === 0;
+  $("next").disabled = rows.length <= PAGE_SIZE;
+  if (focusId.startsWith("remove-") && $(focusId) && !$(focusId).disabled) $(focusId).focus({ preventScroll: true });
+}
+
+function setStatus(ok) {
+  $("dot").classList.toggle("ok", ok);
+  $("status").textContent = ok ? "Tự làm mới mỗi 5 giây" : "Không đọc được trạng thái chặn IP";
+}
+
+async function load() {
+  if (busy) return;
+  const current = ++version;
+  try {
+    const [data, config] = await Promise.all([
+      fetch("/api/blocks/?active=" + active + "&limit=" + (PAGE_SIZE + 1) + "&offset=" + offset),
+      fetch("/api/blocks/config")
+    ]);
+    if (!data.ok || !config.ok) throw new Error("Không tải được dữ liệu");
+    const rows = await data.json();
+    const { write_enabled } = await config.json();
+    if (current !== version) return;
+    if (!rows.length && offset > 0) {
+      offset = Math.max(0, offset - PAGE_SIZE);
+      return load();
+    }
+    $("write-warning").hidden = write_enabled;
+    render(rows, write_enabled);
+    setStatus(true);
+  } catch (error) {
+    if (current !== version) return;
+    setStatus(false);
+    for (const button of $("block-rows").querySelectorAll("button")) button.disabled = true;
+    $("empty").textContent = "Không tải được dữ liệu.";
+  }
+}
+
+function flash(message, kind) {
+  $("flash").className = "flash " + kind;
+  $("flash").textContent = message;
+  $("flash").hidden = false;
+}
+
+async function requestRemove(block, button) {
+  if (busy || !confirm("Xác nhận yêu cầu gỡ chặn IP " + block.ip + " (lượt #" + block.id + ")?"
+    + "\nRedirector sẽ kiểm tra và gỡ luật DROP.")) return;
+  busy = true;
+  ++version;
+  button.disabled = true;
+  try {
+    const state = await postBlockChange("/api/blocks/" + block.id + "/remove");
+    const message = BLOCK_OPEN.has(state.status) ? "Đã lưu yêu cầu gỡ lượt #" + state.id + ". Redirector sẽ cập nhật kết quả."
+      : "Lượt #" + state.id + " · " + (BLOCK_STATUS[state.status] || state.status);
+    flash(message, state.status === "remove_error" ? "warn" : "ok");
+  } catch (error) {
+    flash(error.message, "err");
+  } finally {
+    busy = false;
+    load();
+  }
+}
+
+function selectTab() {
+  active = location.hash !== "#history";
+  offset = 0;
+  $("tab-open").classList.toggle("active", active);
+  $("tab-history").classList.toggle("active", !active);
+  $("title").textContent = active ? "Đang xử lý / Đang chặn" : "Lịch sử chặn IP";
+  $("block-rows").replaceChildren();
+  $("empty").hidden = false;
+  $("empty").textContent = "Đang tải…";
+  load();
+}
+$("reload").addEventListener("click", load);
+$("prev").addEventListener("click", () => { offset = Math.max(0, offset - PAGE_SIZE); load(); });
+$("next").addEventListener("click", () => { offset += PAGE_SIZE; load(); });
+window.addEventListener("hashchange", selectTab);
+selectTab();
+setInterval(load, 5000);
+</script>
+</body>
+</html>

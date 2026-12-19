@@ -1,8 +1,9 @@
 import time
+from datetime import datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -148,4 +149,86 @@ def test_concurrent_requests_for_one_ip_return_one_id(monkeypatch, tmp_path):
     assert [r.status_code for r in responses] == [200, 200]
     assert responses[0].json()["id"] == responses[1].json()["id"]
     assert len(TestClient(app).get("/api/blocks/").json()) == 1
+    engine.dispose()
+
+
+@pytest.mark.parametrize("ttl_minutes", [5, 10, 30, 60])
+def test_block_request_accepts_supported_durations_and_reason(client, ttl_minutes):
+    alert = save_alert()
+    response = client.post("/api/blocks/", headers=KEY, json={
+        "alert_id": alert.id, "ttl_minutes": ttl_minutes, "reason": "Xác minh tấn công",
+    })
+    assert response.status_code == 200
+    block = response.json()
+    assert datetime.fromisoformat(block["expires_at"]) - datetime.fromisoformat(block["requested_at"]) == timedelta(minutes=ttl_minutes)
+    assert "Xác minh tấn công" in block["reason"]
+    assert f"#{alert.id}" in block["reason"] and "SQLi" in block["reason"]
+
+
+@pytest.mark.parametrize("ttl_minutes", [0, -5, 15, 61, "10", 10.0, True, None])
+def test_unsupported_duration_is_rejected_before_saving(client, ttl_minutes):
+    alert = save_alert()
+    response = client.post("/api/blocks/", headers=KEY, json={
+        "alert_id": alert.id, "ttl_minutes": ttl_minutes,
+    })
+    assert response.status_code == 422
+    assert client.get("/api/blocks/").json() == []
+
+
+def test_manual_remove_is_authenticated_idempotent_and_still_open(client, monkeypatch):
+    alert = save_alert()
+    block = client.post("/api/blocks/", headers=KEY, json={"alert_id": alert.id}).json()
+    url = f"/api/blocks/{block['id']}/remove"
+    assert client.post(url).status_code == 401
+    assert client.post(url, headers={"X-API-Key": "wrong"}).status_code == 401
+    monkeypatch.delenv("NIDS_API_KEY")
+    assert client.post(url, headers=KEY).status_code == 503
+    assert client.get(f"/api/blocks/{block['id']}").json() == block
+
+    monkeypatch.setenv("NIDS_API_KEY", "secret")
+    response = client.post(url, headers=KEY)
+    assert response.status_code == 200
+    state = response.json()
+    assert state["status"] == "remove_pending"
+    assert state["remove_requested_at"] is not None
+    assert state["removed_at"] is None
+    assert client.post(url, headers=KEY).json() == state
+    assert client.post("/api/blocks/", headers=KEY, json={"alert_id": alert.id}).json() == state
+    assert client.get("/api/blocks/?active=true").json() == [state]
+    assert client.get("/api/blocks/?active=false").json() == []
+    assert client.post("/api/blocks/999/remove", headers=KEY).status_code == 404
+
+
+def test_management_page_and_confirmation_are_served(client):
+    page = client.get("/blocks")
+    assert page.status_code == 200 and page.headers["cache-control"] == "no-cache"
+    assert "Đang xử lý / Đang chặn" in page.text
+    assert "Lịch sử" in page.text
+    assert 'id="block-rows"' in page.text
+    logs = client.get("/logs").text
+    assert 'href="/blocks"' in logs
+    assert 'id="block-duration"' in logs
+    assert '<option value="10" selected>' in logs
+
+
+def test_existing_block_history_survives_upgrade(monkeypatch, tmp_path):
+    from nids.api.main import app
+    engine = create_engine(f"sqlite:///{tmp_path / 'previous.db'}")
+    Base.metadata.create_all(engine)
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE blocks DROP COLUMN remove_requested_at"))
+        conn.execute(text(
+            "INSERT INTO blocks (id, ip, alert_id, source_type, attack_type, request_source, reason, "
+            "requested_at, expires_at, removed_at, status) VALUES "
+            "(1, '172.28.0.100', 222, 'RULE_ENGINE', 'SQLi', 'manual', 'Lượt trước', "
+            "'2026-01-01 00:00:00', '2026-01-01 00:10:00', '2026-01-01 00:10:00', 'expired')"
+        ))
+    monkeypatch.setattr(database, "engine", engine)
+    monkeypatch.setattr(database, "SessionLocal", sessionmaker(bind=engine))
+    database.init_db(max_retries=1, delay=0)
+    database.init_db(max_retries=1, delay=0)
+    row = TestClient(app).get("/api/blocks/?active=false").json()[0]
+    assert row["id"] == 1 and row["alert_id"] == 222
+    assert row["status"] == "expired" and row["remove_requested_at"] is None
+    assert row["reason"] == "Lượt trước"
     engine.dispose()

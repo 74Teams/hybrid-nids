@@ -36,6 +36,9 @@ class BlockService:
         except PermissionError as exc:
             self._remove(block, "cancelled", str(exc))
             return
+        if block.remove_requested_at is not None:
+            self._remove(block, "removed")
+            return
         if block.expires_at <= utc_now():
             self._remove(block, "expired")
             return
