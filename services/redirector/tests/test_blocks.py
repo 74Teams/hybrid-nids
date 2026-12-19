@@ -151,3 +151,99 @@ def test_redirector_revalidates_allowlist_before_applying_drop(monkeypatch):
     assert not any("-A" in argv and "DROP" in argv for argv in fake.calls)
     state = client.get(f"/api/blocks/{request['id']}").json()
     assert state["status"] == "cancelled" and "allowlist" in state["last_error"]
+
+
+def test_early_removal_retries_until_drop_is_absent_and_preserves_history(monkeypatch):
+    from nids.api.main import app
+    from nids.redirector.firewall import BlockFirewall
+
+    client = TestClient(app)
+    request = create_request(monkeypatch, client)
+    fake = FakeIptables()
+    settings = RedirectSettings(enabled=True)
+    worker = Redirector(settings, IptablesFirewall(settings.ports, runner=fake),
+                        block_firewall=BlockFirewall(runner=fake))
+    worker.start()
+    worker.run_once()
+    url = f"/api/blocks/{request['id']}/remove"
+    key = {"X-API-Key": "secret"}
+    pending = client.post(url, headers=key).json()
+    assert pending["status"] == "remove_pending" and pending["removed_at"] is None
+    fake.fail_on = lambda argv: argv[3:5] == ["filter", "-D"]
+    worker.run_once()
+
+    failed = client.get(f"/api/blocks/{request['id']}").json()
+    assert failed["status"] == "remove_error" and failed["last_error"]
+    assert failed["removed_at"] is None
+    assert client.post(url, headers=key).json() == failed
+    assert fake.filter_chains["NIDS_BLOCK"] == [("-s", "172.28.0.100", "-j", "DROP")]
+    assert client.get("/api/blocks/?active=true").json() == [failed]
+    assert client.get("/api/blocks/?active=false").json() == []
+
+    fake.fail_on = None
+    worker.run_once()
+    removed = client.get(f"/api/blocks/{request['id']}").json()
+    assert removed["status"] == "removed" and removed["last_error"] is None
+    assert removed["remove_requested_at"] == pending["remove_requested_at"]
+    assert removed["removed_at"] < removed["expires_at"]
+    assert fake.filter_chains["NIDS_BLOCK"] == []
+    assert client.post(url, headers=key).json() == removed
+    assert client.get("/api/blocks/?active=true").json() == []
+    assert client.get("/api/blocks/?active=false").json() == [removed]
+
+    new_request = create_request(monkeypatch, client)
+    worker.run_once()
+    assert new_request["id"] != request["id"]
+    assert client.delete(f"/api/alerts/{request['alert_id']}").status_code == 200
+    assert client.get("/api/blocks/?active=false").json() == [removed]
+    assert client.post(url, headers=key).json() == removed
+    worker.run_once()
+    assert fake.filter_chains["NIDS_BLOCK"] == [("-s", "172.28.0.100", "-j", "DROP")]
+    assert client.get(f"/api/blocks/{new_request['id']}").json()["status"] == "active"
+
+
+def test_remove_requested_during_application_is_not_overwritten(monkeypatch):
+    from nids.api.main import app
+    from nids.redirector.firewall import BlockFirewall
+
+    client = TestClient(app)
+    request = create_request(monkeypatch, client)
+    fake = FakeIptables()
+    settings = RedirectSettings(enabled=True)
+    worker = Redirector(settings, IptablesFirewall(settings.ports, runner=fake),
+                        block_firewall=BlockFirewall(runner=fake))
+    worker.start()
+
+    def request_during_add(argv):
+        if argv[3:5] == ["filter", "-A"]:
+            response = client.post(f"/api/blocks/{request['id']}/remove", headers={"X-API-Key": "secret"})
+            assert response.json()["status"] == "remove_pending"
+        return False
+
+    fake.fail_on = request_during_add
+    worker.run_once()
+    state = client.get(f"/api/blocks/{request['id']}").json()
+    assert state["status"] == "remove_pending"
+    assert state["applied_at"] is not None
+    fake.fail_on = None
+    worker.run_once()
+    assert fake.filter_chains["NIDS_BLOCK"] == []
+    assert client.get(f"/api/blocks/{request['id']}").json()["status"] == "removed"
+
+
+def test_early_remove_of_pending_request_never_installs_drop(monkeypatch):
+    from nids.api.main import app
+    from nids.redirector.firewall import BlockFirewall
+
+    client = TestClient(app)
+    request = create_request(monkeypatch, client)
+    client.post(f"/api/blocks/{request['id']}/remove", headers={"X-API-Key": "secret"})
+    fake = FakeIptables()
+    settings = RedirectSettings(enabled=True)
+    worker = Redirector(settings, IptablesFirewall(settings.ports, runner=fake),
+                        block_firewall=BlockFirewall(runner=fake))
+    worker.start()
+    worker.run_once()
+    assert not any("-A" in argv and "DROP" in argv for argv in fake.calls)
+    state = client.get(f"/api/blocks/{request['id']}").json()
+    assert state["status"] == "removed" and state["applied_at"] is None

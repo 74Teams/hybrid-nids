@@ -46,12 +46,16 @@ def get_db() -> Generator[Session, None, None]:
 
 def _add_missing_columns() -> None:
     """
-    Thêm cột và index còn thiếu của bảng events, vì create_all không sửa bảng đã có.
+    Thêm cột và index còn thiếu của bảng đã có, vì create_all không sửa bảng đã có.
     Nhiều process cùng thêm thì process đến sau nhận lỗi trùng và rơi vào vòng retry của init_db.
     """
     if "session_id" not in {c["name"] for c in inspect(engine).get_columns("events")}:
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE events ADD COLUMN session_id VARCHAR(32)"))
+    inspector = inspect(engine)
+    if inspector.has_table("blocks") and "remove_requested_at" not in {c["name"] for c in inspector.get_columns("blocks")}:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE blocks ADD COLUMN remove_requested_at DATETIME"))
     existing = {i["name"] for i in inspect(engine).get_indexes("events")}
     for index in EventModel.__table__.indexes:
         if index.name not in existing:

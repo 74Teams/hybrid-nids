@@ -115,3 +115,9 @@ def health_check():
 def rules_page():
     """Trang Services › Rules: bật/tắt category và SID, sửa custom.rules."""
     return _page("rules.html")
+
+
+@app.get("/blocks", include_in_schema=False)
+def blocks_page():
+    """Trang quản lý các lượt chặn IP thủ công."""
+    return _page("blocks.html")

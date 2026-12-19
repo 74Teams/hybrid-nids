@@ -11,7 +11,7 @@
   <a class="brand" href="/">Hybrid<b>NIDS</b></a>
   <ul class="menu">
     <li><span tabindex="0">Services</span><ul><li><a href="/rules">Rules</a></li></ul></li>
-    <li><span tabindex="0">Status</span><ul><li><a href="/">Dashboard</a></li><li><a href="/logs">System Logs</a></li><li><a href="/traffic">Traffic</a></li></ul></li>
+    <li><span tabindex="0">Status</span><ul><li><a href="/">Dashboard</a></li><li><a href="/logs">System Logs</a></li><li><a href="/traffic">Traffic</a></li><li><a href="/blocks">Chặn IP</a></li></ul></li>
   </ul>
   <span class="status"><span id="dot" class="dot"></span><span id="status">Đang kết nối…</span></span>
 </nav>
@@ -79,13 +79,40 @@
   <div class="panel-body">
     <div class="actions">
       <button type="button" class="btn-warning" id="block-ip" disabled>Chặn IP</button>
+      <a class="btn" href="/blocks">Quản lý chặn IP</a>
       <span id="block-status" class="grow" role="status" aria-live="polite"></span>
     </div>
     <div id="d-body"></div>
   </div>
 </dialog>
 
+<dialog id="block-confirm" aria-labelledby="block-confirm-title">
+  <div class="panel-head"><span class="grow" id="block-confirm-title">Xác nhận chặn IP</span></div>
+  <form class="panel-body" id="block-form">
+    <p id="block-target"></p>
+    <p id="block-alert"></p>
+    <div class="flash warn">Toàn bộ lưu lượng IPv4 từ IP nguồn tới victim, mọi cổng và giao thức, kể cả kết nối đang mở, sẽ bị DROP.</div>
+    <div class="form-row">
+      <label for="block-duration">Thời hạn</label>
+      <select id="block-duration" required>
+        <option value="5">5 phút</option><option value="10" selected>10 phút</option>
+        <option value="30">30 phút</option><option value="60">60 phút</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label for="block-reason">Lý do bổ sung</label>
+      <input id="block-reason" maxlength="500" placeholder="Tuỳ chọn">
+    </div>
+    <div class="actions">
+      <span class="grow"></span>
+      <button type="button" id="block-cancel">Huỷ</button>
+      <button type="submit" class="btn-warning">Xác nhận chặn</button>
+    </div>
+  </form>
+</dialog>
+
 <script src="/static/live.js?v=2"></script>
+<script src="/static/blocks.js?v=1"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const TABS = {
@@ -371,16 +398,6 @@ function sessionView(a, c) {
   return [meta, fieldsView(a), tabs, table, pager];
 }
 
-const BLOCK_STATUS = {
-  pending: "Đang chờ thực thi",
-  active: "Đang chặn",
-  apply_error: "Lỗi áp dụng, đang thử lại",
-  remove_error: "Lỗi gỡ chặn, đang thử lại",
-  expired: "Đã hết hạn",
-  cancelled: "Đã huỷ",
-};
-const BLOCK_OPEN = new Set(["pending", "active", "apply_error", "remove_error"]);
-
 async function refreshBlock() {
   if (!openAlert || blockBusy) return;
   const a = openAlert, version = ++blockVersion;
@@ -405,36 +422,27 @@ async function refreshBlock() {
   }
 }
 
-async function requestBlock() {
+function confirmBlock() {
   if (!openAlert || blockBusy) return;
   const a = openAlert;
-  if (!confirm([
-    "Xác nhận chặn IP " + a.src_ip + " trong 10 phút?",
-    "Toàn bộ lưu lượng IPv4 từ IP nguồn tới victim, mọi cổng và giao thức, kể cả kết nối đang mở, sẽ bị DROP.",
-    "Cảnh báo #" + a.id + " · " + sourceLabel(a) + " · P" + a.severity,
-    "IP đích: " + a.dst_ip,
-    "Lý do: " + shortSummary(a),
-  ].join("\n\n"))) return;
+  $("block-target").textContent = "IP nguồn " + a.src_ip + " → IP đích " + a.dst_ip;
+  $("block-alert").textContent = "Cảnh báo #" + a.id + " · " + sourceLabel(a) + " · P" + a.severity
+    + " · " + shortSummary(a);
+  $("block-form").reset();
+  $("block-confirm").showModal();
+}
+
+async function requestBlock(event) {
+  event.preventDefault();
+  if (!openAlert || blockBusy) return;
+  const a = openAlert;
+  const body = { alert_id: a.id, ttl_minutes: Number($("block-duration").value), reason: $("block-reason").value };
+  $("block-confirm").close();
   blockBusy = true;
   ++blockVersion;
   $("block-ip").disabled = true;
   try {
-    let key = "";
-    try { key = localStorage.getItem("nidsApiKey") || ""; } catch (e) { /* Trình duyệt chặn localStorage */ }
-    let response;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      response = await fetch("/api/blocks/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-API-Key": key },
-        body: JSON.stringify({ alert_id: a.id }),
-      });
-      if (response.status !== 401 || attempt > 0) break;
-      key = prompt("Nhập API key (NIDS_API_KEY) để chặn IP:", "");
-      if (!key) throw new Error("Cần API key để chặn IP");
-    }
-    const result = await response.json();
-    if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Lỗi " + response.status);
-    try { localStorage.setItem("nidsApiKey", key); } catch (e) { /* Trình duyệt chặn localStorage */ }
+    await postBlockChange("/api/blocks/", body);
   } catch (e) {
     alert(e.message);
   } finally {
@@ -462,7 +470,9 @@ $("auto").addEventListener("change", syncLive);
 $("toggle").addEventListener("click", () => setPanel($("filter").hidden));
 $("d-close").addEventListener("click", () => $("detail").close());
 $("detail").addEventListener("close", () => { openKey = openAlert = null; ++blockVersion; });
-$("block-ip").addEventListener("click", requestBlock);
+$("block-ip").addEventListener("click", confirmBlock);
+$("block-cancel").addEventListener("click", () => $("block-confirm").close());
+$("block-form").addEventListener("submit", requestBlock);
 setInterval(refreshBlock, 5000);
 $("delete").addEventListener("click", async () => {
   const q = filterQuery();
