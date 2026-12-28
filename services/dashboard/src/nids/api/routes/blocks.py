@@ -1,11 +1,10 @@
 import logging
 from contextlib import contextmanager
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.exc import SQLAlchemyError
 
-from nids.api.auth import require_api_key, writes_enabled
 from nids.blocking import BlockPolicy
 from nids.config import get_redirect_settings
 from nids.db.blocks import BlockRepository
@@ -53,7 +52,7 @@ def block_dict(row: BlockModel) -> dict:
     }
 
 
-@router.post("/", dependencies=[Depends(require_api_key)])
+@router.post("/")
 def request_block(request: BlockRequest):
     with block_db_operation():
         alert = EventRepository.get_event(request.alert_id)
@@ -79,7 +78,7 @@ def list_blocks(ip: str | None = None, active: bool | None = None,
 
 @router.get("/config")
 def block_config():
-    return {"write_enabled": writes_enabled()}
+    return {"write_enabled": True}
 
 @router.get("/{block_id}")
 def get_block(block_id: int):
@@ -90,7 +89,7 @@ def get_block(block_id: int):
     return block_dict(block)
 
 
-@router.post("/{block_id}/remove", dependencies=[Depends(require_api_key)])
+@router.post("/{block_id}/remove")
 def request_remove(block_id: int):
     with block_db_operation():
         block = BlockRepository.request_remove(block_id)

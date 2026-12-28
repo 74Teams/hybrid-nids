@@ -3,19 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hybrid NIDS Dashboard</title>
-<link rel="stylesheet" href="/static/style.css?v=2">
+<title>Hybrid NIDS – SOC Dashboard</title>
+<link rel="stylesheet" href="/static/style.css?v=3">
 </head>
 <body>
-<nav class="navbar">
-  <a class="brand" href="/">Hybrid<b>NIDS</b></a>
-  <ul class="menu">
-    <li><span tabindex="0">Services</span><ul><li><a href="/rules">Rules</a></li></ul></li>
-    <li><span tabindex="0">Status</span><ul><li><a href="/">Dashboard</a></li><li><a href="/logs">System Logs</a></li><li><a href="/traffic">Traffic</a></li><li><a href="/blocks">Chặn IP</a></li></ul></li>
-  </ul>
-  <span class="status"><span id="dot" class="dot"></span><span id="status">Đang kết nối…</span></span>
-</nav>
-<div class="crumb-wrap"><div class="breadcrumb"><a href="/">Status</a><span class="sep">/</span><span class="cur">Dashboard</span></div></div>
+<div class="app-shell">
+  <aside class="sidebar" aria-label="Điều hướng chính">
+    <div class="sidebar-head">
+      <a class="brand" href="/">Hybrid<b>NIDS</b></a>
+      <span class="soc-badge">SOC</span>
+    </div>
+    <nav class="nav-groups">
+      <div>
+        <div class="nav-group-label">Giám sát</div>
+        <ul class="nav-list">
+          <li><a href="/" class="active"><svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>Tổng quan</a></li>
+          <li><a href="/logs"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>Nhật ký &amp; Phiên</a></li>
+          <li><a href="/traffic"><svg viewBox="0 0 24 24"><path d="M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3 5 6.99h3V14h2V6.99h3L9 3z"/></svg>Lưu lượng mạng</a></li>
+        </ul>
+      </div>
+      <div>
+        <div class="nav-group-label">Phòng thủ</div>
+        <ul class="nav-list">
+          <li><a href="/blocks"><svg viewBox="0 0 24 24"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>Redirect &amp; Chặn IP</a></li>
+        </ul>
+      </div>
+      <div>
+        <div class="nav-group-label">Cấu hình</div>
+        <ul class="nav-list">
+          <li><a href="/rules"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>Luật phát hiện</a></li>
+        </ul>
+      </div>
+    </nav>
+    <div class="sidebar-foot">
+      <span class="status"><span id="dot" class="dot"></span><span id="status">Đang kết nối…</span></span>
+      <a class="doc-link" href="/docs" target="_blank" rel="noopener">API Docs (Swagger) ↗</a>
+    </div>
+  </aside>
+  <div class="content-shell">
+    <header class="topbar">
+      <div class="crumb-wrap"><div class="breadcrumb"><a href="/">Giám sát</a><span class="sep">/</span><span class="cur">SOC Dashboard</span></div></div>
+      <div class="actions" style="margin:0"><a class="btn btn-success" href="/logs">Mở Nhật ký</a></div>
+    </header>
 <main>
   <section class="panel">
     <div class="panel-head"><span class="grow">Tổng quan cảnh báo</span></div>
@@ -24,6 +53,36 @@
       <div class="p1"><div class="label">P1 – Nghiêm trọng</div><div class="value" id="p1">0</div></div>
       <div class="p2"><div class="label">P2 – Trung bình</div><div class="value" id="p2">0</div></div>
       <div class="p3"><div class="label">P3 – Thấp</div><div class="value" id="p3">0</div></div>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panel-head">
+      <span class="grow">Trạng thái phòng thủ chủ động (Defense Topology)</span>
+      <a class="btn btn-success" href="/blocks">Quản lý Redirect &amp; Chặn IP</a>
+    </div>
+    <div class="panel-body">
+      <div class="topology">
+        <div class="topo-node">
+          <div class="topo-title"><span>Lưu lượng ngoài / Attacker</span><span class="badge-pill" id="topo-att-badge">Giám sát</span></div>
+          <div class="topo-sub" id="topo-att-sub">Chưa ghi nhận cảnh báo</div>
+        </div>
+        <div class="topo-arrow">→</div>
+        <div class="topo-node" id="topo-redir-node">
+          <div class="topo-title"><span>Sensor &amp; Redirector</span><span class="badge-pill" id="topo-block-count">0 IP bị chặn</span></div>
+          <div class="topo-sub">Rule · Anomaly · Firewall</div>
+        </div>
+        <div class="topo-arrow">→</div>
+        <div class="topo-targets">
+          <div class="topo-node active-ok">
+            <div class="topo-title"><span>Victim (Dịch vụ thật)</span><span class="badge-pill ok">Đang bảo vệ</span></div>
+            <div class="topo-sub" id="topo-victim-sub">Dịch vụ được bảo vệ (:22, :80)</div>
+          </div>
+          <div class="topo-node" id="topo-hp-node">
+            <div class="topo-title"><span>Honeypot (Bẫy)</span><span class="badge-pill" id="topo-redir-count">0 IP chuyển hướng</span></div>
+            <div class="topo-sub" id="topo-hp-sub">SSH :2222 · HTTP :8080</div>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
   <section class="panel">
@@ -89,6 +148,8 @@
     </div>
   </section>
 </main>
+  </div>
+</div>
 <script src="/static/charts.js?v=4"></script>
 <script src="/static/live.js?v=2"></script>
 <script>
@@ -199,17 +260,56 @@ function setStatus(ok) {
     : live ? "Đã kết nối – cập nhật tức thì" : "Đã kết nối – tự làm mới mỗi 2 giây";
 }
 
+function renderTopology(redirects, blocks, alerts, attackers) {
+  const redirList = Array.isArray(redirects) ? redirects : [];
+  const blockList = Array.isArray(blocks) ? blocks : [];
+  const alertList = Array.isArray(alerts) ? alerts : [];
+  const attackerList = Array.isArray(attackers) ? attackers : [];
+  const redirCount = redirList.length;
+  const blockCount = blockList.length;
+  const hpNode = $("topo-hp-node"), redirBadge = $("topo-redir-count");
+  const rNode = $("topo-redir-node"), blockBadge = $("topo-block-count");
+  const attBadge = $("topo-att-badge");
+  const latest = alertList[0];
+  if (latest && latest.src_ip) {
+    const extra = attackerList.length > 1 ? ` (+${attackerList.length - 1} IP)` : "";
+    $("topo-att-sub").textContent = `${latest.src_ip}${extra} → ${latest.dst_ip || "?"}`;
+    $("topo-victim-sub").textContent = `${latest.dst_ip || "Victim"} (:22, :80)`;
+  } else {
+    $("topo-att-sub").textContent = "Chưa ghi nhận cảnh báo";
+    $("topo-victim-sub").textContent = "Dịch vụ được bảo vệ (:22, :80)";
+  }
+  $("topo-hp-sub").textContent = redirCount
+    ? "Đang bẫy: " + redirList.slice(0, 2).map((r) => r.ip).join(", ") + (redirCount > 2 ? ` (+${redirCount - 2})` : "")
+    : "SSH :2222 · HTTP :8080";
+  redirBadge.textContent = redirCount + " IP chuyển hướng";
+  redirBadge.className = "badge-pill" + (redirCount ? " warn" : "");
+  hpNode.className = "topo-node" + (redirCount ? " active-warn" : "");
+  blockBadge.textContent = blockCount + " IP bị chặn";
+  blockBadge.className = "badge-pill" + (blockCount ? " err" : "");
+  rNode.className = "topo-node" + (blockCount ? " active-err" : "");
+  if (blockCount || redirCount) {
+    attBadge.textContent = "Đang phản ứng";
+    attBadge.className = "badge-pill " + (blockCount ? "err" : "warn");
+  } else {
+    attBadge.textContent = "Giám sát";
+    attBadge.className = "badge-pill";
+  }
+}
+
 async function refresh() {
   try {
     const [minutes, buckets] = $("range").value.split(":");
-    const [alerts, stats, attackers, timeline, traffic] = await Promise.all([
+    const [alerts, stats, attackers, timeline, traffic, redirects, blocks] = await Promise.all([
       fetch("/api/alerts/?limit=100").then((r) => r.json()),
       fetch("/api/alerts/stats").then((r) => r.json()),
       fetch("/api/alerts/attackers").then((r) => r.json()),
       fetch(`/api/alerts/timeline?minutes=${minutes}&buckets=${buckets}`).then((r) => r.json()),
       fetch(`/api/flows/stats?minutes=${minutes}&buckets=${buckets}`).then((r) => r.json()),
+      fetch("/api/redirects/?active=true").then((r) => r.ok ? r.json() : []).catch(() => []),
+      fetch("/api/blocks/?active=true").then((r) => r.ok ? r.json() : []).catch(() => []),
     ]);
-    renderAlerts(alerts); renderStats(stats); renderAttackers(attackers); renderTimeline(timeline); renderTraffic(traffic);
+    renderAlerts(alerts); renderStats(stats); renderAttackers(attackers); renderTimeline(timeline); renderTraffic(traffic); renderTopology(redirects, blocks, alerts, attackers);
     setStatus(true);
   } catch (e) {
     setStatus(false);

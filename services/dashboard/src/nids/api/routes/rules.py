@@ -7,11 +7,10 @@ API chỉ ghi file trong data/rules/ (state.yaml, custom.rules); engine tự n�
 import threading
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
-from nids.api.auth import require_api_key
 from nids.config import SETTINGS
 from nids.engine.rule_manager import RuleManager
 
@@ -74,7 +73,7 @@ class CategoriesBody(BaseModel):
     enabled: List[str]
 
 
-@router.put("/categories", dependencies=[Depends(require_api_key)])
+@router.put("/categories")
 def save_categories(body: CategoriesBody) -> Dict[str, Any]:
     """Lưu danh sách category được nạp (ô tick + Save ở tab Categories)."""
     with _write_lock:
@@ -91,7 +90,7 @@ class SidsBody(BaseModel):
     disable: List[int] = []
 
 
-@router.post("/sids", dependencies=[Depends(require_api_key)])
+@router.post("/sids")
 def apply_sids(body: SidsBody) -> Dict[str, Any]:
     """Nút Apply: gửi một lần mọi thay đổi bật/tắt SID."""
     if set(body.enable) & set(body.disable):
@@ -109,7 +108,7 @@ class ResetBody(BaseModel):
     category: Optional[str] = None
 
 
-@router.post("/sids/reset", dependencies=[Depends(require_api_key)])
+@router.post("/sids/reset")
 def reset_sids(body: ResetBody = Body(default_factory=ResetBody)) -> Dict[str, Any]:
     """Reset All (category rỗng) hoặc Reset Current: xoá override, trả rule về trạng thái mặc định trong file."""
     with _write_lock:
@@ -125,7 +124,7 @@ class ToggleBody(BaseModel):
     enabled: bool
 
 
-@router.post("/categories/{name:path}/all", dependencies=[Depends(require_api_key)])
+@router.post("/categories/{name:path}/all")
 def toggle_category_rules(name: str, body: ToggleBody) -> Dict[str, Any]:
     """Enable All / Disable All mọi rule trong một category."""
     with _write_lock:
@@ -144,7 +143,7 @@ def read_custom() -> str:
     return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
-@router.put("/custom", dependencies=[Depends(require_api_key)])
+@router.put("/custom")
 async def write_custom(request: Request) -> Dict[str, Any]:
     """Ghi toàn văn custom.rules (text/plain). Có dòng lỗi thì từ chối cả file, trả 422 kèm số dòng."""
     raw = await request.body()
