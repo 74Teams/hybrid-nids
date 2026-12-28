@@ -1,6 +1,7 @@
 import queue
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -11,9 +12,11 @@ class FakeClient:
     def __init__(self, fail_first=False):
         self.sent = queue.Queue()
         self.fail_first = fail_first
+        self.publish_started = threading.Event()
         self.gate = None  # đặt Event để giả lập publish bị treo
 
     def publish(self, channel, message):
+        self.publish_started.set()
         if self.gate is not None:
             self.gate.wait(5)
         if self.fail_first:
@@ -29,6 +32,14 @@ def fresh(monkeypatch):
     monkeypatch.setattr(rt, "_thread", None)
     monkeypatch.setattr(rt, "RETRY_SECONDS", 0)
     monkeypatch.setattr(rt, "get_redis_settings", lambda: {"host": "h", "port": 1, "password": None})
+
+
+@pytest.fixture
+def retry_started(fresh, monkeypatch):
+    """Báo hiệu thread đã xử lý lỗi và bỏ hết backlog trước khi chờ thử lại."""
+    started = threading.Event()
+    monkeypatch.setattr(rt, "time", SimpleNamespace(sleep=lambda seconds: started.set()))
+    return started
 
 
 def test_disabled_is_noop(fresh, monkeypatch):
@@ -52,31 +63,30 @@ def test_hung_redis_never_blocks_caller_and_full_queue_is_silent(fresh, monkeypa
     for i in range(10):  # nhiều hơn queue (3) + 1 tin đang bị treo trong publish
         rt.publish_alert(i)
     assert time.perf_counter() - start < 1
+    # Đợi thread lấy client của test này trước khi fixture thay mock ở test tiếp theo.
+    assert client.publish_started.wait(2)
     client.gate.set()
 
 
-def test_publish_error_keeps_thread_alive(fresh, monkeypatch):
+def test_publish_error_keeps_thread_alive(retry_started, monkeypatch):
     client = FakeClient(fail_first=True)
     monkeypatch.setattr(rt, "_sync_client", lambda cfg: client)
     rt.publish_alert(1)  # tin này mất vì Redis lỗi
-    time.sleep(0.2)
+    assert retry_started.wait(2)
     rt.publish_alert(2)
     assert client.sent.get(timeout=2) == (rt.CHANNEL, 2)
     assert rt._thread.is_alive()
 
 
-def test_failure_drops_stale_backlog(fresh, monkeypatch):
+def test_failure_drops_stale_backlog(retry_started, monkeypatch):
     client = FakeClient(fail_first=True)
     client.gate = threading.Event()
     monkeypatch.setattr(rt, "_sync_client", lambda cfg: client)
     for event_id in (1, 2, 3):  # tin 1 bị treo trong publish, tin 2 và 3 nằm trong hàng đợi
         rt.publish_alert(event_id)
-    time.sleep(0.2)
+    assert client.publish_started.wait(2)
     client.gate.set()  # tin 1 lỗi -> backlog (2, 3) bị bỏ
-    deadline = time.time() + 2
-    while not rt._queue.empty() and time.time() < deadline:
-        time.sleep(0.01)
-    time.sleep(0.1)
+    assert retry_started.wait(2)
     rt.publish_alert(4)
     assert client.sent.get(timeout=2) == (rt.CHANNEL, 4)
     assert client.sent.empty()

@@ -1,0 +1,184 @@
+<mxfile host="app.diagrams.net" modified="2026-12-28T11:19:31Z" agent="Claude" version="24.7.17" type="device">
+  <diagram id="honeypot-principle" name="Nguyên lý Honeypot">
+    <mxGraphModel dx="1100" dy="1200" grid="0" gridSize="4" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="900" pageHeight="1080" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="SƠ ĐỒ NGUYÊN LÝ HOẠT ĐỘNG HONEYPOT" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=24;fontStyle=1;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="60" y="28" width="780" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="Luồng dữ liệu từ kẻ tấn công đến hệ thống cảnh báo" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=13;fontStyle=2;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="150" y="66" width="600" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="title-rule" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#000000;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="140" y="106" width="620" height="1.5" as="geometry" />
+        </mxCell>
+        <mxCell id="attacker" value="" style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.2;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="330" y="124" width="240" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="attacker-icon" value="" style="shape=image;verticalLabelPosition=bottom;verticalAlign=top;imageAspect=0;aspect=fixed;strokeColor=none;fillColor=none;image=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwMDAwIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxNiIgY3k9IjEwLjUiIHI9IjQuNSIvPjxwYXRoIGQ9Ik02LjUgMjdjMC01LjUgNC4yLTkgOS41LTlzOS41IDMuNSA5LjUgOSIvPjwvc3ZnPg==;" vertex="1" parent="attacker">
+          <mxGeometry x="44" y="18" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="attacker-title" value="KẺ TẤN CÔNG" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=16;fontStyle=1;fontColor=#000000;" vertex="1" parent="attacker">
+          <mxGeometry x="86" y="8" width="150" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="attacker-sub" value="Attacker · TCP/IP" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Consolas;fontSize=11;fontStyle=0;fontColor=#000000;" vertex="1" parent="attacker">
+          <mxGeometry x="86" y="30" width="150" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="zone" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;strokeWidth=1;dashed=1;dashPattern=8 6;" vertex="1" parent="1">
+          <mxGeometry x="140" y="240" width="620" height="592" as="geometry" />
+        </mxCell>
+        <mxCell id="zone-label" value="HONEYPOT · VÙNG CÔ LẬP (SANDBOX)" style="text;html=1;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Consolas;fontSize=10;fontStyle=1;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="156" y="230" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="step1" value="" style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.2;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="176" y="284" width="548" height="136" as="geometry" />
+        </mxCell>
+        <mxCell id="step1-badge" value="1" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.2;fontFamily=Times New Roman;fontSize=15;fontStyle=1;fontColor=#000000;" vertex="1" parent="step1">
+          <mxGeometry x="-15" y="-15" width="30" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="step1-icon" value="" style="shape=image;verticalLabelPosition=bottom;verticalAlign=top;imageAspect=0;aspect=fixed;strokeColor=none;fillColor=none;image=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwMDAwIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSIzLjQiLz48Y2lyY2xlIGN4PSIxNiIgY3k9IjUuNCIgcj0iMy40Ii8+PGNpcmNsZSBjeD0iNi44IiBjeT0iMjEuNCIgcj0iMy40Ii8+PGNpcmNsZSBjeD0iMjUuMiIgY3k9IjIxLjQiIHI9IjMuNCIvPjxwYXRoIGQ9Ik0xNiAxMi42VjguOCIvPjxwYXRoIGQ9Ik0xMy4wNyAxNy43Mkw5LjczIDE5LjY4Ii8+PHBhdGggZD0iTTE4LjkzIDE3LjcyTDIyLjI3IDE5LjY4Ii8+PC9zdmc+;" vertex="1" parent="step1">
+          <mxGeometry x="28" y="52" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="step1-div" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#000000;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="72" y="16" width="1" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="step1-title" value="BƯỚC 1: GIẢ LẬP DỊCH VỤ" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=16;fontStyle=1;fontColor=#000000;" vertex="1" parent="step1">
+          <mxGeometry x="86" y="14" width="438" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="step1-en" value="Service Emulation" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=12;fontStyle=2;fontColor=#000000;" vertex="1" parent="step1">
+          <mxGeometry x="86" y="38" width="438" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="step1-d1" value="Mở cổng mồi nhử (SSH, HTTP...)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Segoe UI;fontSize=13;fontStyle=0;fontColor=#000000;" vertex="1" parent="step1">
+          <mxGeometry x="86" y="60" width="438" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="step1-d2" value="Môi trường cô lập (Sandbox)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Segoe UI;fontSize=13;fontStyle=0;fontColor=#000000;" vertex="1" parent="step1">
+          <mxGeometry x="86" y="80" width="438" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="step1-rule" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#000000;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="86" y="106" width="438" height="1" as="geometry" />
+        </mxCell>
+        <mxCell id="step1-tech" value="SSH :2222 · HTTP :8080" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Consolas;fontSize=11;fontStyle=0;fontColor=#000000;" vertex="1" parent="step1">
+          <mxGeometry x="86" y="110" width="438" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="step2" value="" style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.2;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="176" y="476" width="548" height="136" as="geometry" />
+        </mxCell>
+        <mxCell id="step2-badge" value="2" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.2;fontFamily=Times New Roman;fontSize=15;fontStyle=1;fontColor=#000000;" vertex="1" parent="step2">
+          <mxGeometry x="-15" y="-15" width="30" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="step2-icon" value="" style="shape=image;verticalLabelPosition=bottom;verticalAlign=top;imageAspect=0;aspect=fixed;strokeColor=none;fillColor=none;image=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwMDAwIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNOCA0aDExbDUgNXYxOUg4eiIvPjxwYXRoIGQ9Ik0xOSA0djVoNSIvPjxwYXRoIGQ9Ik0xMiAxNGg4Ii8+PHBhdGggZD0iTTEyIDE4aDgiLz48cGF0aCBkPSJNMTIgMjJoNSIvPjwvc3ZnPg==;" vertex="1" parent="step2">
+          <mxGeometry x="28" y="52" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="step2-div" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#000000;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="72" y="16" width="1" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="step2-title" value="BƯỚC 2: GHI NHẬN HÀNH VI" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=16;fontStyle=1;fontColor=#000000;" vertex="1" parent="step2">
+          <mxGeometry x="86" y="14" width="438" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="step2-en" value="Interaction Logging" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=12;fontStyle=2;fontColor=#000000;" vertex="1" parent="step2">
+          <mxGeometry x="86" y="38" width="438" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="step2-d1" value="Lưu vết IP, lệnh gõ, thông tin" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Segoe UI;fontSize=13;fontStyle=0;fontColor=#000000;" vertex="1" parent="step2">
+          <mxGeometry x="86" y="60" width="438" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="step2-d2" value="Ghi nhận theo phiên (Session log)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Segoe UI;fontSize=13;fontStyle=0;fontColor=#000000;" vertex="1" parent="step2">
+          <mxGeometry x="86" y="80" width="438" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="step2-rule" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#000000;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="86" y="106" width="438" height="1" as="geometry" />
+        </mxCell>
+        <mxCell id="step2-tech" value="src_ip · session_id · attack_type" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Consolas;fontSize=11;fontStyle=0;fontColor=#000000;" vertex="1" parent="step2">
+          <mxGeometry x="86" y="110" width="438" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="step3" value="" style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.2;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="176" y="668" width="548" height="136" as="geometry" />
+        </mxCell>
+        <mxCell id="step3-badge" value="3" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.2;fontFamily=Times New Roman;fontSize=15;fontStyle=1;fontColor=#000000;" vertex="1" parent="step3">
+          <mxGeometry x="-15" y="-15" width="30" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="step3-icon" value="" style="shape=image;verticalLabelPosition=bottom;verticalAlign=top;imageAspect=0;aspect=fixed;strokeColor=none;fillColor=none;image=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwMDAwIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTYgMy41bDkuNSAzLjZ2Ny40YzAgNi4xLTQuMSAxMC4yLTkuNSAxMi4yLTUuNC0yLTkuNS02LjEtOS41LTEyLjJWNy4xeiIvPjxwYXRoIGQ9Ik0xMS44IDE1LjZsMyAzLjIgNS40LTUuNiIvPjwvc3ZnPg==;" vertex="1" parent="step3">
+          <mxGeometry x="28" y="52" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="step3-div" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#000000;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="72" y="16" width="1" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="step3-title" value="BƯỚC 3: LÀM GIÀU CẢNH BÁO" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=16;fontStyle=1;fontColor=#000000;" vertex="1" parent="step3">
+          <mxGeometry x="86" y="14" width="438" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="step3-en" value="Alert Enrichment" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=12;fontStyle=2;fontColor=#000000;" vertex="1" parent="step3">
+          <mxGeometry x="86" y="38" width="438" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="step3-d1" value="Xác thực &amp; phân tích nguồn" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Segoe UI;fontSize=13;fontStyle=0;fontColor=#000000;" vertex="1" parent="step3">
+          <mxGeometry x="86" y="60" width="438" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="step3-d2" value="Bổ sung ngữ cảnh cảnh báo" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Segoe UI;fontSize=13;fontStyle=0;fontColor=#000000;" vertex="1" parent="step3">
+          <mxGeometry x="86" y="80" width="438" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="step3-rule" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#000000;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="86" y="106" width="438" height="1" as="geometry" />
+        </mxCell>
+        <mxCell id="step3-tech" value="priority -1 · [honeypot-confirmed]" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Consolas;fontSize=11;fontStyle=0;fontColor=#000000;" vertex="1" parent="step3">
+          <mxGeometry x="86" y="110" width="438" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="final" value="" style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.2;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="176" y="896" width="548" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="final-main" value="HỆ THỐNG CẢNH BÁO &amp; CƠ SỞ DỮ LIỆU" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=18;fontStyle=1;fontColor=#000000;" vertex="1" parent="final">
+          <mxGeometry x="16" y="14" width="516" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="final-sub" value="events · flows · redirects" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Consolas;fontSize=11;fontStyle=0;fontColor=#000000;" vertex="1" parent="final">
+          <mxGeometry x="16" y="44" width="516" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#000000;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=7;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="attacker" target="step1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#000000;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=7;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="step1" target="step2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#000000;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=7;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="step2" target="step3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#000000;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=7;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="step3" target="final">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="label1" value="Kết nối mồi nhử" style="text;html=1;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=12;fontStyle=2;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="466" y="208" width="140" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="label2" value="Tương tác" style="text;html=1;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=12;fontStyle=2;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="466" y="437" width="100" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="label3" value="Dữ liệu hành vi" style="text;html=1;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=12;fontStyle=2;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="466" y="629" width="140" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="label4" value="Báo cáo" style="text;html=1;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=12;fontStyle=2;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="466" y="852" width="100" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-title" value="Chú thích:" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=12;fontStyle=2;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="265" y="1000" width="60" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-arrow" value="" style="endArrow=blockThin;endFill=1;endSize=6;html=1;strokeColor=#000000;strokeWidth=1.3;" edge="1" parent="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="327" y="1010" as="sourcePoint" />
+            <mxPoint x="363" y="1010" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-arrow-text" value="Luồng dữ liệu" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Segoe UI;fontSize=12;fontStyle=0;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="371" y="1000" width="90" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-dash" value="" style="endArrow=none;html=1;strokeColor=#000000;strokeWidth=1;dashed=1;dashPattern=8 6;" edge="1" parent="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="477" y="1010" as="sourcePoint" />
+            <mxPoint x="513" y="1010" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-dash-text" value="Ranh giới vùng cô lập" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Segoe UI;fontSize=12;fontStyle=0;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="521" y="1000" width="130" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="caption" value="Hình 1. Sơ đồ nguyên lý hoạt động của Honeypot" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Times New Roman;fontSize=13;fontStyle=2;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="120" y="1046" width="660" height="22" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

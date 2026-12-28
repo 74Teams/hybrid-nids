@@ -79,6 +79,29 @@ class RedirectModel(Base):
     reason = Column(Text, nullable=True)
 
 
+class BlockModel(Base):
+    """Nhật ký chặn IP thủ công, giữ thông tin cảnh báo ngay cả khi sự kiện bị xoá."""
+    __tablename__ = "blocks"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    ip = Column(String(15), nullable=False, index=True)
+    # Chỉ đặt khi yêu cầu chưa hoàn tất, ràng buộc UNIQUE tránh hai lượt đồng thời cho cùng IP.
+    open_ip = Column(String(15), nullable=True, unique=True)
+    alert_id = Column(Integer, nullable=False)
+    source_type = Column(String(20), nullable=False)
+    attack_type = Column(String(100), nullable=False)
+    request_source = Column(String(20), nullable=False, default="manual")
+    reason = Column(Text, nullable=False)
+    requested_at = Column(DateTime, nullable=False, default=utc_now)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    applied_at = Column(DateTime, nullable=True)
+    remove_requested_at = Column(DateTime, nullable=True)
+    removed_at = Column(DateTime, nullable=True)
+    status = Column(String(20), nullable=False, default="pending")
+    last_error = Column(Text, nullable=True)
+    updated_at = Column(DateTime, nullable=True)
+
+
 class EventPayloadModel(Base):
     __tablename__ = "event_payloads"
 
